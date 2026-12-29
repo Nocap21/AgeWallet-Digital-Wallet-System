@@ -30,3 +30,32 @@ export interface TransferResultDto {
   recipientEmail: string;
   createdAt: string;
 }
+
+export type TransactionType = 'Deposit' | 'Withdrawal' | 'Transfer';
+export type TransactionDirection = 'Credit' | 'Debit';
+
+export interface PagedResult<T> {
+  items: T[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface WalletTransactionDto {
+  id: number;
+  type: TransactionType | string;
+  direction: TransactionDirection | string;
+  amount: number;
+  balanceAfter: number;
+  counterpartyName: string | null;
+  counterpartyEmail: string | null;
+  createdAt: string;
+}
+
+export interface TransactionQueryParams {
+  type?: string;
+  from?: string;
+  to?: string;
+  page?: number;
+  pageSize?: number;
+}

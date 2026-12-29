@@ -1,0 +1,133 @@
+<div class="page-header">
+  <h1>Transaction History</h1>
+  <a routerLink="/wallet" class="btn btn-secondary">Back to Wallet</a>
+</div>
+
+@if (walletNotFound()) {
+  <div class="card">
+    <p style="margin-top: 0;">You do not have a wallet yet. Create a wallet first to view transactions.</p>
+    <a routerLink="/wallet" class="btn">Go to Wallet</a>
+  </div>
+} @else {
+  <section class="card">
+    <form class="filter-bar" [formGroup]="filterForm" (ngSubmit)="applyFilters()">
+      <div class="form-group">
+        <label for="tx-type">Type</label>
+        <select id="tx-type" formControlName="type">
+          <option value="">All</option>
+          <option value="Deposit">Deposit</option>
+          <option value="Withdrawal">Withdrawal</option>
+          <option value="Transfer">Transfer</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="tx-from">From Date</label>
+        <input id="tx-from" type="date" formControlName="from" />
+      </div>
+
+      <div class="form-group">
+        <label for="tx-to">To Date</label>
+        <input id="tx-to" type="date" formControlName="to" />
+      </div>
+
+      <div class="filter-actions">
+        <button type="submit" class="btn" [disabled]="loading()">Apply</button>
+        <button
+          type="button"
+          class="btn btn-secondary"
+          [disabled]="loading()"
+          (click)="resetFilters()"
+        >
+          Reset
+        </button>
+      </div>
+    </form>
+
+    @if (filterError(); as fErr) {
+      <div class="alert alert-error" role="alert">{{ fErr }}</div>
+    }
+
+    @if (error(); as err) {
+      <div class="alert alert-error" role="alert">{{ err.message }}</div>
+    }
+
+    @if (loading()) {
+      <p class="muted-text">Loading transactions...</p>
+    } @else if (items().length === 0 && !error()) {
+      <p class="muted-text">No transactions found.</p>
+    } @else if (items().length > 0) {
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Date &amp; Time</th>
+              <th>Type</th>
+              <th>Direction</th>
+              <th>Counterparty</th>
+              <th class="text-right">Amount</th>
+              <th class="text-right">Balance After</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (tx of items(); track tx.id) {
+              <tr>
+                <td>{{ tx.createdAt | date: 'medium' }}</td>
+                <td>{{ tx.type }}</td>
+                <td>
+                  <span
+                    class="badge"
+                    [class.badge-credit]="tx.direction === 'Credit'"
+                    [class.badge-debit]="tx.direction === 'Debit'"
+                  >
+                    {{ directionLabel(tx) }}
+                  </span>
+                </td>
+                <td>
+                  @if (tx.counterpartyName || tx.counterpartyEmail) {
+                    <div>{{ tx.counterpartyName ?? '—' }}</div>
+                    @if (tx.counterpartyEmail) {
+                      <div class="muted-text">{{ tx.counterpartyEmail }}</div>
+                    }
+                  } @else {
+                    <span class="muted-text">—</span>
+                  }
+                </td>
+                <td class="text-right amount-cell">
+                  {{ amountSign(tx) }} {{ tx.amount | currency: 'INR' : 'symbol' : '1.2-2' }}
+                </td>
+                <td class="text-right amount-cell">
+                  {{ tx.balanceAfter | currency: 'INR' : 'symbol' : '1.2-2' }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pagination-bar">
+        <span class="muted-text">
+          Total: {{ totalCount() }} transactions &middot; Page {{ page() }} of {{ totalPages() }}
+        </span>
+        <div class="pagination-controls">
+          <button
+            type="button"
+            class="btn btn-secondary"
+            [disabled]="page() <= 1 || loading()"
+            (click)="goToPage(page() - 1)"
+          >
+            Previous
+          </button>
+          <button
+            type="button"
+            class="btn btn-secondary"
+            [disabled]="page() >= totalPages() || loading()"
+            (click)="goToPage(page() + 1)"
+          >
+            Next
+          </button>
+        </div>
+      </div>
+    }
+  </section>
+}

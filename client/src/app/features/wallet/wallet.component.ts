@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import {
   AMBIGUOUS_PAYMENT_MESSAGE,
   ParsedApiError,
@@ -23,7 +24,7 @@ interface TransferConfirmation {
 
 @Component({
   selector: 'app-wallet',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './wallet.component.html',
   styleUrl: './wallet.component.css',
 })

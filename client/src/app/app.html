@@ -1,6 +1,27 @@
 <header class="topbar">
   <div class="topbar-inner">
-    <span class="brand">Age Wallet</span>
+    <div class="topbar-left">
+      <span class="brand">Age Wallet</span>
+      @if (authService.currentUser(); as user) {
+        <nav class="main-nav" aria-label="Primary navigation">
+          @if (user.role === 'User') {
+            <a
+              routerLink="/wallet"
+              routerLinkActive="active"
+              [routerLinkActiveOptions]="{ exact: true }"
+              class="nav-link"
+            >
+              Wallet
+            </a>
+            <a routerLink="/wallet/transactions" routerLinkActive="active" class="nav-link">
+              Transactions
+            </a>
+          } @else if (user.role === 'Admin') {
+            <a routerLink="/admin" routerLinkActive="active" class="nav-link">Admin</a>
+          }
+        </nav>
+      }
+    </div>
     @if (authService.currentUser(); as user) {
       <div class="user-bar">
         <span class="user-info">{{ user.fullName }} ({{ user.role }})</span>

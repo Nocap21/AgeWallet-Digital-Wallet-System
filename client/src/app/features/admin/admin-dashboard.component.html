@@ -1,0 +1,40 @@
+@if (loading()) {
+  <div class="card">Loading admin overview...</div>
+} @else if (error(); as err) {
+  <div class="alert alert-error" role="alert">{{ err.message }}</div>
+} @else {
+  <div class="stats-grid">
+    <div class="card stat-card">
+      <div class="stat-label">Total Users</div>
+      <div class="stat-value">{{ totalUsers() }}</div>
+    </div>
+
+    <div class="card stat-card">
+      <div class="stat-label">Active Wallets</div>
+      <div class="stat-value">{{ activeWallets() }}</div>
+    </div>
+
+    <div class="card stat-card">
+      <div class="stat-label">Frozen Wallets</div>
+      <div class="stat-value">{{ frozenWallets() }}</div>
+    </div>
+
+    <div class="card stat-card">
+      <div class="stat-label">No Wallet</div>
+      <div class="stat-value">{{ usersWithoutWallet() }}</div>
+    </div>
+
+    <div class="card stat-card">
+      <div class="stat-label">Total Transactions</div>
+      <div class="stat-value">{{ totalTransactions() }}</div>
+    </div>
+  </div>
+
+  <div class="card quick-links">
+    <h2>Quick Actions</h2>
+    <div class="quick-links-row">
+      <a routerLink="/admin/users" class="btn">Manage Users &amp; Wallets</a>
+      <a routerLink="/admin/transactions" class="btn btn-secondary">Monitor Transactions</a>
+    </div>
+  </div>
+}

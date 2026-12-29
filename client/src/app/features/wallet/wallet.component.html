@@ -27,10 +27,11 @@
       <div class="label-muted">Available Balance</div>
       <div class="balance">{{ formatInr(w.balance) }}</div>
     </div>
-    <div class="status-wrap">
+    <div class="status-wrap" style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
       <span class="badge" [class.badge-frozen]="w.isFrozen" [class.badge-active]="!w.isFrozen">
         {{ w.isFrozen ? 'Frozen' : 'Active' }}
       </span>
+      <a routerLink="/wallet/transactions" class="btn btn-secondary">Transaction History</a>
     </div>
   </div>
 

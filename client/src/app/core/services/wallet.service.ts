@@ -2,10 +2,14 @@ import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
+  PagedResult,
+  TransactionQueryParams,
   TransactionResultDto,
   TransferResultDto,
   WalletDto,
+  WalletTransactionDto,
 } from '../models/wallet.models';
+import { buildTransactionQueryParams } from '../utils/transaction-query.utils';
 
 @Injectable({ providedIn: 'root' })
 export class WalletService {
@@ -40,5 +44,14 @@ export class WalletService {
       { recipientEmail, amount },
       { headers },
     );
+  }
+
+  getTransactions(
+    query: TransactionQueryParams = {},
+  ): Observable<PagedResult<WalletTransactionDto>> {
+    const params = buildTransactionQueryParams(query);
+    return this.http.get<PagedResult<WalletTransactionDto>>('/api/wallet/transactions', {
+      params,
+    });
   }
 }
