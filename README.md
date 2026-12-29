@@ -3,6 +3,15 @@
 A full-stack INR digital wallet application built with **ASP.NET Core 10, Angular 22, and SQL Server**.
 
 ## Features
+Application Use Cases
+
+Age Wallet provides a simple platform for managing digital money:
+
+Users: Manage wallet balances, deposit and withdraw funds, and transfer money to other registered users.
+
+Transaction Tracking: Review transaction history and monitor money movement.
+
+Administrators: Manage users, control wallet access, and monitor platform transactions.
 
 ### User
 - Secure registration and JWT authentication.
@@ -98,6 +107,3 @@ cd client
 npm run build
 ```
 
-## Deployment Note
-
-Production deployment requires environment-specific configuration and database migrations. Production migration automation, health checks, rate limiting, and CI/CD are not currently implemented.
