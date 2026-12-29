@@ -35,6 +35,20 @@ public interface IWalletService
         decimal amount,
         string idempotencyKey,
         CancellationToken cancellationToken = default);
+    Task<ServiceResult<TransferResultDto>> TransferAsync(
+        int senderUserId,
+        string recipientEmail,
+        decimal amount,
+        string idempotencyKey,
+        CancellationToken cancellationToken = default);
+    Task<ServiceResult<PagedResult<WalletTransactionDto>>> GetTransactionsAsync(
+        int userId,
+        string? type,
+        DateTimeOffset? from,
+        DateTimeOffset? to,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default);
 }
 
 public sealed class WalletService : IWalletService
@@ -119,6 +133,214 @@ public sealed class WalletService : IWalletService
         string idempotencyKey,
         CancellationToken cancellationToken = default) =>
         ExecuteMoneyProcedureAsync("dbo.usp_Withdraw", userId, amount, idempotencyKey, cancellationToken);
+
+    public async Task<ServiceResult<TransferResultDto>> TransferAsync(
+        int senderUserId,
+        string recipientEmail,
+        decimal amount,
+        string idempotencyKey,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedRecipientEmail = recipientEmail.Trim().ToLowerInvariant();
+        var connection = _db.Database.GetDbConnection();
+        var shouldClose = connection.State != ConnectionState.Open;
+        if (shouldClose)
+        {
+            await connection.OpenAsync(cancellationToken);
+        }
+
+        try
+        {
+            await using var command = connection.CreateCommand();
+            command.CommandText = "dbo.usp_Transfer";
+            command.CommandType = CommandType.StoredProcedure;
+
+            command.Parameters.Add(new SqlParameter("@SenderUserId", SqlDbType.Int) { Value = senderUserId });
+            command.Parameters.Add(new SqlParameter("@RecipientEmail", SqlDbType.NVarChar, 256)
+            {
+                Value = normalizedRecipientEmail
+            });
+            command.Parameters.Add(new SqlParameter("@Amount", SqlDbType.Decimal)
+            {
+                Precision = 18,
+                Scale = 2,
+                Value = amount
+            });
+            command.Parameters.Add(new SqlParameter("@IdempotencyKey", SqlDbType.NVarChar, 100)
+            {
+                Value = idempotencyKey
+            });
+
+            var statusCodeParam = new SqlParameter("@StatusCode", SqlDbType.Int)
+            {
+                Direction = ParameterDirection.Output
+            };
+            var transactionIdParam = new SqlParameter("@TransactionId", SqlDbType.Int)
+            {
+                Direction = ParameterDirection.Output
+            };
+            var typeParam = new SqlParameter("@Type", SqlDbType.NVarChar, 20)
+            {
+                Direction = ParameterDirection.Output
+            };
+            var outAmountParam = new SqlParameter("@OutAmount", SqlDbType.Decimal)
+            {
+                Precision = 18,
+                Scale = 2,
+                Direction = ParameterDirection.Output
+            };
+            var balanceAfterParam = new SqlParameter("@BalanceAfter", SqlDbType.Decimal)
+            {
+                Precision = 18,
+                Scale = 2,
+                Direction = ParameterDirection.Output
+            };
+            var outRecipientEmailParam = new SqlParameter("@OutRecipientEmail", SqlDbType.NVarChar, 256)
+            {
+                Direction = ParameterDirection.Output
+            };
+            var createdAtParam = new SqlParameter("@CreatedAt", SqlDbType.DateTime2)
+            {
+                Direction = ParameterDirection.Output
+            };
+
+            command.Parameters.Add(statusCodeParam);
+            command.Parameters.Add(transactionIdParam);
+            command.Parameters.Add(typeParam);
+            command.Parameters.Add(outAmountParam);
+            command.Parameters.Add(balanceAfterParam);
+            command.Parameters.Add(outRecipientEmailParam);
+            command.Parameters.Add(createdAtParam);
+
+            await command.ExecuteNonQueryAsync(cancellationToken);
+
+            var statusCode = (int)statusCodeParam.Value;
+            return statusCode switch
+            {
+                StatusCodes.Status200OK => ServiceResult<TransferResultDto>.Success(
+                    new TransferResultDto(
+                        (int)transactionIdParam.Value,
+                        (string)typeParam.Value,
+                        (decimal)outAmountParam.Value,
+                        (decimal)balanceAfterParam.Value,
+                        (string)outRecipientEmailParam.Value,
+                        DateTime.SpecifyKind((DateTime)createdAtParam.Value, DateTimeKind.Utc))),
+                StatusCodes.Status400BadRequest => ServiceResult<TransferResultDto>.Failure(
+                    StatusCodes.Status400BadRequest,
+                    "Self-transfer not allowed",
+                    "Cannot transfer to your own wallet."),
+                4041 => ServiceResult<TransferResultDto>.Failure(
+                    StatusCodes.Status404NotFound,
+                    "Sender wallet not found",
+                    "Sender wallet was not found."),
+                4042 => ServiceResult<TransferResultDto>.Failure(
+                    StatusCodes.Status404NotFound,
+                    "Recipient wallet not found",
+                    "Recipient wallet was not found."),
+                StatusCodes.Status409Conflict => ServiceResult<TransferResultDto>.Failure(
+                    StatusCodes.Status409Conflict,
+                    "Idempotency key conflict",
+                    "Idempotency-Key was already used with a different request."),
+                4221 => ServiceResult<TransferResultDto>.Failure(
+                    StatusCodes.Status422UnprocessableEntity,
+                    "Sender wallet frozen",
+                    "Sender wallet is frozen."),
+                4223 => ServiceResult<TransferResultDto>.Failure(
+                    StatusCodes.Status422UnprocessableEntity,
+                    "Recipient unavailable",
+                    "The recipient cannot receive money right now"),
+                4222 => ServiceResult<TransferResultDto>.Failure(
+                    StatusCodes.Status422UnprocessableEntity,
+                    "Insufficient balance",
+                    "Insufficient wallet balance."),
+                _ => throw new InvalidOperationException(
+                    $"Unexpected status code {statusCode} returned from dbo.usp_Transfer.")
+            };
+        }
+        finally
+        {
+            if (shouldClose)
+            {
+                await connection.CloseAsync();
+            }
+        }
+    }
+
+    public async Task<ServiceResult<PagedResult<WalletTransactionDto>>> GetTransactionsAsync(
+        int userId,
+        string? type,
+        DateTimeOffset? from,
+        DateTimeOffset? to,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        var walletId = await _db.Wallets
+            .AsNoTracking()
+            .Where(w => w.UserId == userId)
+            .Select(w => (int?)w.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (walletId is null)
+        {
+            return ServiceResult<PagedResult<WalletTransactionDto>>.Failure(
+                StatusCodes.Status404NotFound,
+                "Wallet not found",
+                "The user does not have a wallet.");
+        }
+
+        var query = _db.Transactions
+            .AsNoTracking()
+            .Where(t => t.FromWalletId == walletId || t.ToWalletId == walletId);
+
+        if (!string.IsNullOrEmpty(type))
+        {
+            query = query.Where(t => t.Type == type);
+        }
+
+        if (from.HasValue)
+        {
+            var fromUtc = from.Value.UtcDateTime;
+            query = query.Where(t => t.CreatedAt >= fromUtc);
+        }
+
+        if (to.HasValue)
+        {
+            var toUtc = to.Value.UtcDateTime;
+            query = query.Where(t => t.CreatedAt < toUtc);
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+        var skip = (long)(page - 1) * pageSize;
+        if (skip >= totalCount)
+        {
+            return ServiceResult<PagedResult<WalletTransactionDto>>.Success(
+                new PagedResult<WalletTransactionDto>([], totalCount, page, pageSize));
+        }
+
+        var items = await query
+            .OrderByDescending(t => t.CreatedAt)
+            .ThenByDescending(t => t.Id)
+            .Skip((int)skip)
+            .Take(pageSize)
+            .Select(t => new WalletTransactionDto(
+                t.Id,
+                t.Type,
+                t.ToWalletId == walletId ? "Credit" : "Debit",
+                t.Amount,
+                t.ToWalletId == walletId ? t.ToBalanceAfter!.Value : t.FromBalanceAfter!.Value,
+                t.Type == TransactionTypes.Transfer
+                    ? (t.ToWalletId == walletId ? t.FromWallet!.User.FullName : t.ToWallet!.User.FullName)
+                    : null,
+                t.Type == TransactionTypes.Transfer
+                    ? (t.ToWalletId == walletId ? t.FromWallet!.User.Email : t.ToWallet!.User.Email)
+                    : null,
+                t.CreatedAt))
+            .ToListAsync(cancellationToken);
+
+        return ServiceResult<PagedResult<WalletTransactionDto>>.Success(
+            new PagedResult<WalletTransactionDto>(items, totalCount, page, pageSize));
+    }
 
     private async Task<ServiceResult<TransactionResultDto>> ExecuteMoneyProcedureAsync(
         string procedureName,

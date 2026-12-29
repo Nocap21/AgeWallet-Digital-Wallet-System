@@ -109,6 +109,37 @@ public sealed class WalletController : ControllerBase
         return ToActionResult(result);
     }
 
+    [HttpGet("transactions")]
+    [ProducesResponseType(typeof(PagedResult<WalletTransactionDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetTransactions(
+        [FromQuery] TransactionQueryParameters query,
+        CancellationToken cancellationToken)
+    {
+        if (!query.TryValidate(out var normalizedType, out var errorDetail))
+        {
+            return Problem(
+                title: "Invalid query parameters",
+                detail: errorDetail,
+                statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        var userId = GetUserId();
+        var result = await _walletService.GetTransactionsAsync(
+            userId,
+            normalizedType,
+            query.From,
+            query.To,
+            query.Page,
+            query.PageSize,
+            cancellationToken);
+
+        return ToActionResult(result);
+    }
+
     private int GetUserId()
     {
         var claim = User.FindFirstValue(ClaimTypes.NameIdentifier)
