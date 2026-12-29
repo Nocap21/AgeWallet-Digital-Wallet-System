@@ -1,0 +1,15 @@
+<header class="topbar">
+  <div class="topbar-inner">
+    <span class="brand">Age Wallet</span>
+    @if (authService.currentUser(); as user) {
+      <div class="user-bar">
+        <span class="user-info">{{ user.fullName }} ({{ user.role }})</span>
+        <button type="button" class="btn btn-secondary" (click)="logout()">Logout</button>
+      </div>
+    }
+  </div>
+</header>
+
+<main class="container">
+  <router-outlet />
+</main>

@@ -1,0 +1,61 @@
+.summary-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.label-muted {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.balance {
+  font-size: 2rem;
+  font-weight: 700;
+  margin-top: 0.25rem;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.badge-active {
+  background: var(--success-bg);
+  color: var(--success);
+  border: 1px solid #84e1bc;
+}
+
+.badge-frozen {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border: 1px solid #f8b4b4;
+}
+
+.actions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.actions-grid h2 {
+  margin-top: 0;
+  font-size: 1.15rem;
+}
+
+.confirm-box {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.9rem;
+}
+
+.confirm-actions {
+  display: flex;
+  gap: 0.6rem;
+}
