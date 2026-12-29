@@ -132,6 +132,7 @@ public sealed class TransferTests : IClassFixture<WalletWebApplicationFactory>
         }
         await SetFrozenAsync(senderWalletId, false);
 
+        Assert.Equal("The recipient cannot receive money right now", frozenRecipientDetail);
         Assert.NotEqual(insufficientDetail, frozenSenderDetail);
         Assert.NotEqual(insufficientDetail, frozenRecipientDetail);
         Assert.NotEqual(frozenSenderDetail, frozenRecipientDetail);
@@ -254,12 +255,27 @@ END;");
                     (t.FromWalletId == walletA || t.ToWalletId == walletA ||
                      t.FromWalletId == walletB || t.ToWalletId == walletB));
             Assert.Equal(30, transferCount);
+
+            var aToBCount = await db.Transactions.AsNoTracking()
+                .CountAsync(t =>
+                    t.Type == TransactionTypes.Transfer &&
+                    t.FromWalletId == walletA &&
+                    t.ToWalletId == walletB);
+            var bToACount = await db.Transactions.AsNoTracking()
+                .CountAsync(t =>
+                    t.Type == TransactionTypes.Transfer &&
+                    t.FromWalletId == walletB &&
+                    t.ToWalletId == walletA);
+            Assert.Equal(15, aToBCount);
+            Assert.Equal(15, bToACount);
         }
 
         var balA = await GetWalletBalanceAsync(walletA);
         var balB = await GetWalletBalanceAsync(walletB);
         Assert.True(balA >= 0m);
         Assert.True(balB >= 0m);
+        Assert.Equal(500.00m, balA);
+        Assert.Equal(500.00m, balB);
         Assert.Equal(1000.00m, balA + balB);
     }
 
