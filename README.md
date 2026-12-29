@@ -3,7 +3,7 @@
 A full-stack INR digital wallet application built with **ASP.NET Core 10, Angular 22, and SQL Server**.
 
 ## Features
-Application Use Cases
+Application Use Cases -
 
 Age Wallet provides a simple platform for managing digital money:
 
